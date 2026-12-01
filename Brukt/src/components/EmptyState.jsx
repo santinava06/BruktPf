@@ -1,12 +1,13 @@
 import React from 'react';
-import { Box, Typography, Button, Paper } from '@mui/material';
-import {
-  Inbox as InboxIcon,
-  Receipt as ReceiptIcon,
-  Group as GroupIcon,
-  SearchOff as SearchOffIcon,
-  Assessment as AssessmentIcon
-} from '@mui/icons-material';
+import Box from '@mui/material/Box';
+import Typography from '@mui/material/Typography';
+import Button from '@mui/material/Button';
+import Paper from '@mui/material/Paper';
+import InboxIcon from '@mui/icons-material/Inbox';
+import ReceiptIcon from '@mui/icons-material/Receipt';
+import GroupIcon from '@mui/icons-material/Group';
+import SearchOffIcon from '@mui/icons-material/SearchOff';
+import AssessmentIcon from '@mui/icons-material/Assessment';
 
 /**
  * Componente para estados vacíos mejorados

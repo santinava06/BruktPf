@@ -26,5 +26,6 @@ export const seedCategories = async () => {
         }
     } catch (error) {
         console.error('❌ Error al sembrar categorías:', error);
+        throw error;
     }
 };

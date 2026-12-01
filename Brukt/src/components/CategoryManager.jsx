@@ -1,53 +1,49 @@
 import React, { useState } from 'react';
-import {
-    Box,
-    Button,
-    Dialog,
-    DialogTitle,
-    DialogContent,
-    DialogActions,
-    TextField,
-    Grid,
-    Typography,
-    IconButton,
-    List,
-    ListItem,
-    ListItemAvatar,
-    ListItemText,
-    ListItemSecondaryAction,
-    Avatar,
-    Tab,
-    Tabs,
-    Paper,
-    Divider,
-    Alert
-} from '@mui/material';
-import {
-    Add as AddIcon,
-    Edit as EditIcon,
-    Delete as DeleteIcon,
-    Restaurant,
-    DirectionsCar,
-    Home,
-    FlashOn,
-    SportsEsports,
-    LocalHospital,
-    Checkroom,
-    School,
-    CardGiftcard,
-    Category,
-    Pets,
-    Flight,
-    ShoppingBag,
-    Work,
-    FitnessCenter,
-    LocalBar,
-    LocalCafe,
-    Build,
-    Commute,
-    AccountBalance
-} from '@mui/icons-material';
-import { useCategories } from '../context/CategoryContext';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Dialog from '@mui/material/Dialog';
+import DialogTitle from '@mui/material/DialogTitle';
+import DialogContent from '@mui/material/DialogContent';
+import DialogActions from '@mui/material/DialogActions';
+import TextField from '@mui/material/TextField';
+import Grid from '@mui/material/Grid';
+import Typography from '@mui/material/Typography';
+import IconButton from '@mui/material/IconButton';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import ListItemAvatar from '@mui/material/ListItemAvatar';
+import ListItemText from '@mui/material/ListItemText';
+import ListItemSecondaryAction from '@mui/material/ListItemSecondaryAction';
+import Avatar from '@mui/material/Avatar';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import Paper from '@mui/material/Paper';
+import Divider from '@mui/material/Divider';
+import Alert from '@mui/material/Alert';
+import AddIcon from '@mui/icons-material/Add';
+import EditIcon from '@mui/icons-material/Edit';
+import DeleteIcon from '@mui/icons-material/Delete';
+import Restaurant from '@mui/icons-material/Restaurant';
+import DirectionsCar from '@mui/icons-material/DirectionsCar';
+import Home from '@mui/icons-material/Home';
+import FlashOn from '@mui/icons-material/FlashOn';
+import SportsEsports from '@mui/icons-material/SportsEsports';
+import LocalHospital from '@mui/icons-material/LocalHospital';
+import Checkroom from '@mui/icons-material/Checkroom';
+import School from '@mui/icons-material/School';
+import CardGiftcard from '@mui/icons-material/CardGiftcard';
+import Category from '@mui/icons-material/Category';
+import Pets from '@mui/icons-material/Pets';
+import Flight from '@mui/icons-material/Flight';
+import ShoppingBag from '@mui/icons-material/ShoppingBag';
+import Work from '@mui/icons-material/Work';
+import FitnessCenter from '@mui/icons-material/FitnessCenter';
+import LocalBar from '@mui/icons-material/LocalBar';
+import LocalCafe from '@mui/icons-material/LocalCafe';
+import Build from '@mui/icons-material/Build';
+import Commute from '@mui/icons-material/Commute';
+import AccountBalance from '@mui/icons-material/AccountBalance';
+import { useCategories } from '../hooks/useCategories';
 import DeleteConfirmationDialog from './DeleteConfirmationDialog';
 
 // Mapa de iconos disponibles
@@ -121,7 +117,7 @@ function CategoryManager({ open, onClose }) {
                 await addCategory(formData);
             }
             handleCloseForm();
-        } catch (err) {
+        } catch {
             setError('Error al guardar la categoría');
         }
     };

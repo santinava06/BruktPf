@@ -1,48 +1,44 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import {
-  Container,
-  Paper,
-  TextField,
-  Button,
-  Typography,
-  Box,
-  Alert,
-  InputAdornment,
-  IconButton
-} from '@mui/material';
-import { Visibility, VisibilityOff, Email, Lock } from '@mui/icons-material';
+import Container from '@mui/material/Container';
+import Paper from '@mui/material/Paper';
+import TextField from '@mui/material/TextField';
+import Button from '@mui/material/Button';
+import Typography from '@mui/material/Typography';
+import Box from '@mui/material/Box';
+import Alert from '@mui/material/Alert';
+import InputAdornment from '@mui/material/InputAdornment';
+import IconButton from '@mui/material/IconButton';
+import Visibility from '@mui/icons-material/Visibility';
+import VisibilityOff from '@mui/icons-material/VisibilityOff';
+import Email from '@mui/icons-material/Email';
+import Lock from '@mui/icons-material/Lock';
 import { useAuth } from '../hooks/useAuth';
+import { useShakeError } from '../hooks/useShakeError';
 import { login as loginService } from '../services/auth.js';
 import logo from '../assets/logoSinFondo.png';
 
 function Login() {
-  const [formData, setFormData] = useState({
-    email: '',
-    password: ''
-  });
+  const [formData, setFormData] = useState({ email: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
+  const shakeRef = useShakeError(error);
 
   const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
-    });
+    setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setLoading(true);
-
     try {
       const data = await loginService(formData.email, formData.password);
       login(data.user, data.token);
-      navigate('/groups');
+      navigate('/personal-expenses');
     } catch (err) {
       setError(err.message || 'Error al iniciar sesión');
     } finally {
@@ -51,155 +47,51 @@ function Login() {
   };
 
   return (
-    <Box
-      sx={{
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: 'linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%)',
-        p: 2
-      }}
-    >
+    <Box sx={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: 'background.default', p: 2 }}>
       <Container maxWidth="sm">
-        <Paper
-          className="glass-panel"
-          elevation={0}
-          sx={{
-            p: { xs: 3, sm: 5 },
-            borderRadius: 4,
-            transition: 'all 0.3s ease-in-out'
-          }}
-        >
-          <Box sx={{ textAlign: 'center', mb: 4 }}>
-            <Box className="animate-float" sx={{ mb: 2 }}>
-              <img
-                src={logo}
-                alt="Logo"
-                style={{
-                  height: '100px',
-                  filter: 'brightness(0) saturate(100%) invert(8%) sepia(95%) saturate(7482%) hue-rotate(120deg) brightness(95%) contrast(118%)'
-                }}
-              />
+        <Paper ref={shakeRef} elevation={0} sx={{ p: { xs: 3, sm: 5 }, border: '1px solid', borderColor: 'divider' }}>
+          <Box sx={{ textAlign: 'center', mb: 3 }}>
+            <Box sx={{ mb: 2 }}>
+              <img src={logo} alt="Brukt" style={{ height: 80 }} />
             </Box>
-            <Typography
-              variant="h3"
-              className="premium-gradient-text"
-              sx={{
-                mb: 1,
-                letterSpacing: '-0.5px'
-              }}
-            >
-              Bienvenido
-            </Typography>
-            <Typography variant="body1" color="text.secondary" sx={{ fontWeight: 500 }}>
-              Gestiona tus finanzas con estilo
-            </Typography>
+            <Typography variant="h4" sx={{ fontWeight: 600, mb: 0.5 }}>Bienvenido</Typography>
+            <Typography variant="body2" color="text.secondary">Gestiona tus finanzas</Typography>
           </Box>
 
-          {error && (
-            <Alert severity="error" sx={{ mb: 3 }}>
-              {error}
-            </Alert>
-          )}
+          {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
           <Box component="form" onSubmit={handleSubmit}>
-            <TextField
-              fullWidth
-              label="Email"
-              name="email"
-              type="email"
-              placeholder='ejemplo@gmail.com'
-              value={formData.email}
-              onChange={handleChange}
-              required
-              sx={{ mb: 3 }}
+            <TextField fullWidth label="Email" name="email" type="email" placeholder="ejemplo@email.com"
+              value={formData.email} onChange={handleChange} required sx={{ mb: 2 }}
+              InputProps={{ startAdornment: <InputAdornment position="start"><Email fontSize="small" /></InputAdornment> }} />
+            <TextField fullWidth label="Contraseña" name="password" type={showPassword ? 'text' : 'password'}
+              value={formData.password} onChange={handleChange} required sx={{ mb: 1 }}
               InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <Email sx={{ color: '#133A1A' }} />
-                  </InputAdornment>
-                )
-              }}
-            />
-            <TextField
-              fullWidth
-              label="Contraseña"
-              name="password"
-              placeholder='tu contrasenia'
-              type={showPassword ? 'text' : 'password'}
-              value={formData.password}
-              onChange={handleChange}
-              required
-              sx={{ mb: 1 }}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <Lock sx={{ color: '#133A1A' }} />
-                  </InputAdornment>
-                ),
+                startAdornment: <InputAdornment position="start"><Lock fontSize="small" /></InputAdornment>,
                 endAdornment: (
                   <InputAdornment position="end">
-                    <IconButton
-                      onClick={() => setShowPassword(!showPassword)}
-                      edge="end"
-                      sx={{ color: 'white !important' }}
-                    >
-                      {showPassword ? <VisibilityOff /> : <Visibility />}
+                    <IconButton onClick={() => setShowPassword(!showPassword)} edge="end" size="small">
+                      {showPassword ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
                     </IconButton>
                   </InputAdornment>
                 )
-              }}
-            />
+              }} />
 
-            <Box sx={{ textAlign: 'right', mb: 3 }}>
-              <Link
-                to="/forgot-password"
-                style={{
-                  color: '#133A1A',
-                  textDecoration: 'none',
-                  fontWeight: 500,
-                  fontSize: '0.875rem'
-                }}
-              >
-                ¿Olvidaste tu contraseña?
+            <Box sx={{ textAlign: 'right', mb: 2 }}>
+              <Link to="/forgot-password" style={{ color: 'inherit', textDecoration: 'none', fontSize: '0.8125rem' }}>
+                <Typography variant="caption" color="text.secondary">¿Olvidaste tu contraseña?</Typography>
               </Link>
             </Box>
 
-            <Button
-              type="submit"
-              fullWidth
-              variant="contained"
-              disabled={loading}
-              sx={{
-                py: 1.5,
-                mb: 2,
-                bgcolor: '#133A1A',
-                color: 'white !important',
-                '&:hover': {
-                  bgcolor: '#1a4d2a',
-                  color: 'white !important'
-                },
-                '& .MuiButton-label': {
-                  color: 'white !important'
-                }
-              }}
-            >
+            <Button type="submit" fullWidth variant="contained" disabled={loading} sx={{ py: 1.5, mb: 2 }}>
               {loading ? 'Iniciando sesión...' : 'Iniciar Sesión'}
             </Button>
 
             <Box sx={{ textAlign: 'center' }}>
               <Typography variant="body2" color="text.secondary">
-                ¿No tienes una cuenta?{' '}
-                <Link
-                  to="/register"
-                  style={{
-                    color: '#133A1A',
-                    textDecoration: 'none',
-                    fontWeight: 600
-                  }}
-                >
-                  Regístrate aquí
+                ¿No tienes cuenta?{' '}
+                <Link to="/register" style={{ color: 'inherit', textDecoration: 'none' }}>
+                  <Typography component="span" variant="body2" sx={{ fontWeight: 500 }}>Regístrate</Typography>
                 </Link>
               </Typography>
             </Box>
@@ -210,4 +102,4 @@ function Login() {
   );
 }
 
-export default Login; 
+export default Login;

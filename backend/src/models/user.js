@@ -3,6 +3,9 @@ import { sequelize } from '../config/database.js';
 import bcrypt from 'bcryptjs';
 
 const User = sequelize.define('User', {
+  token_version: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+  reset_token_hash: { type: DataTypes.STRING(64), allowNull: true },
+  reset_token_expires: { type: DataTypes.DATE, allowNull: true },
   id: {
     type: DataTypes.INTEGER,
     primaryKey: true,
@@ -75,4 +78,4 @@ User.prototype.comparePassword = async function (candidatePassword) {
   return bcrypt.compare(candidatePassword, this.password);
 };
 
-export default User; 
+export default User;

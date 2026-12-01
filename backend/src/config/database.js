@@ -1,11 +1,12 @@
 import { Sequelize } from 'sequelize';
+import 'dotenv/config';
 
 // Soporte para DATABASE_URL (Render, Supabase, etc.)
 const connectionString = process.env.DATABASE_URL;
 
 const commonOptions = {
   dialect: 'postgres',
-  logging: process.env.NODE_ENV === 'development' ? console.log : false,
+  logging: false,
   pool: {
     max: 5,
     min: 0,

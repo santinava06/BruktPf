@@ -1,591 +1,103 @@
-import { Op } from 'sequelize';
+import { sequelize } from '../config/database.js';
 import ExpenseGroup from '../models/ExpenseGroup.js';
 import GroupMember from '../models/GroupMember.js';
-import GroupExpense from '../models/GroupExpense.js';
 import GroupInvitation from '../models/GroupInvitation.js';
+import GroupExpense from '../models/GroupExpense.js';
+import DebtPayment from '../models/DebtPayment.js';
+import ActivityLog from '../models/activityLog.js';
 import User from '../models/user.js';
-
-// Obtener grupos del usuario
-export const getGroups = async (req, res) => {
-  try {
-    const userId = req.user.userId;
-
-    const groups = await ExpenseGroup.findAll({
-      include: [
-        {
-          model: User,
-          as: 'creator',
-          attributes: ['id', 'email']
-        },
-        {
-          model: GroupMember,
-          as: 'members',
-          attributes: ['role', 'fecha_union'],
-          include: [
-            {
-              model: User,
-              as: 'user',
-              attributes: ['id', 'email', 'nombre', 'apellido', 'username']
-            }
-          ]
-        }
-      ],
-      where: {
-        [Op.or]: [
-          { creator_id: userId },
-          {
-            '$members.user_id$': userId
-          }
-        ]
-      },
-      order: [['fecha_creacion', 'DESC']]
-    });
-
-    res.json({
-      groups: groups.map(group => ({
-        id: group.id,
-        nombre: group.nombre,
-        descripcion: group.descripcion,
-        creator_id: group.creator_id,
-        fecha_creacion: group.fecha_creacion,
-        updated_at: group.updated_at,
-        creator: group.creator,
-        members: group.members.map(member => ({
-          id: member.id,
-          role: member.role,
-          fecha_union: member.fecha_union,
-          user: member.user
-        }))
-      }))
-    });
-
-  } catch (error) {
-    console.error('Error al obtener grupos:', error);
-    res.status(500).json({
-      error: 'Error interno del servidor',
-      details: process.env.NODE_ENV === 'development' ? error.message : undefined
-    });
-  }
-};
-
-// Crear nuevo grupo
-export const createGroup = async (req, res) => {
-  try {
-    const userId = req.user.userId;
-    const { nombre, descripcion, memberEmails } = req.body;
-
-    // Validar datos de entrada
-    if (!nombre) {
-      return res.status(400).json({
-        error: 'El nombre del grupo es requerido'
-      });
-    }
-
-    // Crear el grupo
-    const group = await ExpenseGroup.create({
-      nombre,
-      descripcion: descripcion || '',
-      creator_id: userId
-    });
-
-    // Agregar al creador como miembro con rol admin
-    await GroupMember.create({
-      group_id: group.id,
-      user_id: userId,
-      role: 'admin'
-    });
-
-    // Agregar miembros si se proporcionan
-    if (memberEmails && Array.isArray(memberEmails) && memberEmails.length > 0) {
-      for (const email of memberEmails) {
-        const user = await User.findOne({ where: { email } });
-        if (user && user.id !== userId) {
-          await GroupMember.create({
-            group_id: group.id,
-            user_id: user.id
-          });
-        }
-      }
-    }
-
-    // Obtener el grupo con información completa
-    const groupWithMembers = await ExpenseGroup.findByPk(group.id, {
-      include: [
-        {
-          model: User,
-          as: 'creator',
-          attributes: ['id', 'email']
-        },
-        {
-          model: GroupMember,
-          as: 'members',
-          include: [
-            {
-              model: User,
-              as: 'user',
-              attributes: ['id', 'email']
-            }
-          ]
-        }
-      ]
-    });
-
-    res.status(201).json({
-      message: 'Grupo creado exitosamente',
-      group: {
-        id: groupWithMembers.id,
-        nombre: groupWithMembers.nombre,
-        descripcion: groupWithMembers.descripcion,
-        creator_id: groupWithMembers.creator_id,
-        fecha_creacion: groupWithMembers.fecha_creacion,
-        updated_at: groupWithMembers.updated_at,
-        creator: groupWithMembers.creator,
-        members: groupWithMembers.members.map(member => ({
-          id: member.id,
-          role: member.role,
-          fecha_union: member.fecha_union,
-          user: member.user
-        }))
-      }
-    });
-
-  } catch (error) {
-    console.error('Error al crear grupo:', error);
-    res.status(500).json({
-      error: 'Error interno del servidor',
-      details: process.env.NODE_ENV === 'development' ? error.message : undefined
-    });
-  }
-};
-
-// Obtener un grupo específico
-export const getGroup = async (req, res) => {
-  try {
-    const userId = req.user.userId;
-    const groupId = req.params.id;
-
-    // Verificar que el usuario tenga acceso al grupo
-    const group = await ExpenseGroup.findOne({
-      where: { id: groupId },
-      include: [
-        {
-          model: User,
-          as: 'creator',
-          attributes: ['id', 'email']
-        },
-        {
-          model: GroupMember,
-          as: 'members',
-          include: [
-            {
-              model: User,
-              as: 'user',
-              attributes: ['id', 'email']
-            }
-          ]
-        }
-      ]
-    });
-
-    if (!group) {
-      return res.status(404).json({
-        error: 'Grupo no encontrado'
-      });
-    }
-
-    // Verificar acceso
-    const isMember = group.members.some(member => member.user_id === userId);
-    const isCreator = group.creator_id === userId;
-
-    if (!isMember && !isCreator) {
-      return res.status(403).json({
-        error: 'No tienes acceso a este grupo'
-      });
-    }
-
-    res.json({
-      group: {
-        id: group.id,
-        nombre: group.nombre,
-        descripcion: group.descripcion,
-        creator_id: group.creator_id,
-        fecha_creacion: group.fecha_creacion,
-        updated_at: group.updated_at,
-        creator: group.creator,
-        members: group.members.map(member => ({
-          id: member.id,
-          role: member.role,
-          fecha_union: member.fecha_union,
-          user: member.user
-        }))
-      }
-    });
-
-  } catch (error) {
-    console.error('Error al obtener grupo:', error);
-    res.status(500).json({
-      error: 'Error interno del servidor',
-      details: process.env.NODE_ENV === 'development' ? error.message : undefined
-    });
-  }
-};
-
-// Actualizar un grupo
-export const updateGroup = async (req, res) => {
-  try {
-    const userId = req.user.userId;
-    const groupId = req.params.id;
-    const { name, description } = req.body;
-
-    // Buscar el grupo
-    const group = await ExpenseGroup.findOne({
-      where: { id: groupId }
-    });
-
-    if (!group) {
-      return res.status(404).json({
-        error: 'Grupo no encontrado'
-      });
-    }
-
-    // Verificar que el usuario sea el creador o admin
-    const membership = await GroupMember.findOne({
-      where: { group_id: groupId, user_id: userId }
-    });
-
-    if (group.creator_id !== userId && (!membership || membership.role !== 'admin')) {
-      return res.status(403).json({
-        error: 'Solo el creador o administradores pueden editar el grupo'
-      });
-    }
-
-    // Actualizar el grupo
-    const updateData = {};
-    if (name !== undefined) updateData.name = name;
-    if (description !== undefined) updateData.description = description;
-
-    await group.update(updateData);
-
-    res.json({
-      message: 'Grupo actualizado exitosamente',
-      group: {
-        id: group.id,
-        name: group.name,
-        description: group.description,
-        creator_id: group.creator_id,
-        updated_at: group.updated_at
-      }
-    });
-
-  } catch (error) {
-    console.error('Error al actualizar grupo:', error);
-    res.status(500).json({
-      error: 'Error interno del servidor',
-      details: process.env.NODE_ENV === 'development' ? error.message : undefined
-    });
-  }
-};
-
-// Eliminar un grupo
-export const deleteGroup = async (req, res) => {
-  try {
-    const userId = req.user.userId;
-    const groupId = req.params.id;
-
-    // Buscar el grupo
-    const group = await ExpenseGroup.findOne({
-      where: { id: groupId }
-    });
-
-    if (!group) {
-      return res.status(404).json({
-        error: 'Grupo no encontrado'
-      });
-    }
-
-    // Verificar que el usuario sea el creador
-    if (group.creator_id !== userId) {
-      return res.status(403).json({
-        error: 'Solo el creador puede eliminar el grupo'
-      });
-    }
-
-    // Eliminar el grupo (las relaciones se eliminan automáticamente por CASCADE)
-    await group.destroy();
-
-    res.json({
-      message: 'Grupo eliminado exitosamente'
-    });
-
-  } catch (error) {
-    console.error('Error al eliminar grupo:', error);
-    res.status(500).json({
-      error: 'Error interno del servidor',
-      details: process.env.NODE_ENV === 'development' ? error.message : undefined
-    });
-  }
-};
-
-// Agregar miembro al grupo (ahora envía invitación)
-export const addMember = async (req, res) => {
-  try {
-    const userId = req.user.userId;
-    const groupId = req.params.id;
-    const { email } = req.body;
-
-    if (!email) {
-      return res.status(400).json({
-        error: 'Email es requerido'
-      });
-    }
-
-    // Verificar que el grupo existe
-    const group = await ExpenseGroup.findOne({
-      where: { id: groupId }
-    });
-
-    if (!group) {
-      return res.status(404).json({
-        error: 'Grupo no encontrado'
-      });
-    }
-
-    // Verificar que el usuario sea el creador
-    if (group.creator_id !== userId) {
-      return res.status(403).json({
-        error: 'Solo el creador del grupo puede enviar invitaciones'
-      });
-    }
-
-    // Buscar el usuario por email
-    const invitedUser = await User.findOne({ where: { email } });
-    if (!invitedUser) {
-      return res.status(404).json({
-        error: 'Usuario no encontrado'
-      });
-    }
-
-    // Verificar que no sea el mismo usuario
-    if (invitedUser.id === userId) {
-      return res.status(400).json({
-        error: 'No puedes invitarte a ti mismo'
-      });
-    }
-
-    // Verificar que no esté ya en el grupo
-    const existingMember = await GroupMember.findOne({
-      where: {
-        group_id: groupId,
-        user_id: invitedUser.id
-      }
-    });
-
-    if (existingMember) {
-      return res.status(400).json({
-        error: 'El usuario ya es miembro del grupo'
-      });
-    }
-
-    // Verificar que no haya una invitación pendiente
-    const existingInvitation = await GroupInvitation.findOne({
-      where: {
-        group_id: groupId,
-        invited_user_id: invitedUser.id,
-        status: 'pending'
-      }
-    });
-
-    if (existingInvitation) {
-      return res.status(400).json({
-        error: 'Ya existe una invitación pendiente para este usuario'
-      });
-    }
-
-    // Crear la invitación
-    const invitation = await GroupInvitation.create({
-      group_id: groupId,
-      invited_user_id: invitedUser.id,
-      invited_by_user_id: userId,
-      status: 'pending'
-    });
-
-    res.json({
-      message: 'Invitación enviada exitosamente',
-      invitation: {
-        id: invitation.id,
-        group_id: invitation.group_id,
-        invited_user_id: invitation.invited_user_id,
-        status: invitation.status,
-        fecha_invitacion: invitation.fecha_invitacion
-      }
-    });
-
-  } catch (error) {
-    console.error('Error al enviar invitación:', error);
-    res.status(500).json({
-      error: 'Error interno del servidor',
-      details: process.env.NODE_ENV === 'development' ? error.message : undefined
-    });
-  }
-};
-
-// Remover miembro del grupo
-export const removeMember = async (req, res) => {
-  try {
-    const userId = req.user.userId;
-    const groupId = req.params.id;
-    const memberId = req.params.memberId;
-
-    // Verificar que el grupo existe
-    const group = await ExpenseGroup.findOne({
-      where: { id: groupId }
-    });
-
-    if (!group) {
-      return res.status(404).json({
-        error: 'Grupo no encontrado'
-      });
-    }
-
-    // Verificar que el usuario sea el creador o admin
-    const membership = await GroupMember.findOne({
-      where: {
-        group_id: groupId,
-        user_id: userId
-      }
-    });
-
-    if (!membership || (membership.role !== 'admin' && group.creator_id !== userId)) {
-      return res.status(403).json({
-        error: 'No tienes permisos para remover miembros'
-      });
-    }
-
-    // Verificar que no se esté removiendo a sí mismo
-    if (memberId == userId) {
-      return res.status(400).json({
-        error: 'No puedes removerte a ti mismo'
-      });
-    }
-
-    // Buscar y eliminar el miembro
-    const memberToRemove = await GroupMember.findOne({
-      where: {
-        group_id: groupId,
-        user_id: memberId
-      }
-    });
-
-    if (!memberToRemove) {
-      return res.status(404).json({
-        error: 'Miembro no encontrado'
-      });
-    }
-
-    await memberToRemove.destroy();
-
-    res.json({
-      message: 'Miembro removido exitosamente'
-    });
-
-  } catch (error) {
-    console.error('Error al remover miembro:', error);
-    res.status(500).json({
-      error: 'Error interno del servidor',
-      details: process.env.NODE_ENV === 'development' ? error.message : undefined
-    });
-  }
-};
-
-// Cambiar rol de un miembro del grupo
-export const updateMemberRole = async (req, res) => {
-  try {
-    const userId = req.user.userId;
-    const { groupId, memberId } = req.params;
-    const { role } = req.body;
-
-    // Validar rol
-    if (!['admin', 'moderator', 'member'].includes(role)) {
-      return res.status(400).json({ error: 'Rol inválido' });
-    }
-
-    // Verificar que el usuario sea admin del grupo
-    const userMembership = await GroupMember.findOne({
-      where: { group_id: groupId, user_id: userId, role: 'admin' }
-    });
-
-    if (!userMembership) {
-      return res.status(403).json({ error: 'No tienes permisos para cambiar roles' });
-    }
-
-    // No permitir que un admin se quite el rol a sí mismo si es el último admin
-    if (memberId == userId && role !== 'admin') {
-      const adminCount = await GroupMember.count({
-        where: { group_id: groupId, role: 'admin' }
-      });
-
-      if (adminCount <= 1) {
-        return res.status(400).json({ error: 'Debe haber al menos un administrador en el grupo' });
-      }
-    }
-
-    // Actualizar el rol del miembro
-    const [updatedRows] = await GroupMember.update(
-      { role },
-      { where: { group_id: groupId, user_id: memberId } }
-    );
-
-    if (updatedRows === 0) {
-      return res.status(404).json({ error: 'Miembro no encontrado' });
-    }
-
-    res.json({
-      message: 'Rol actualizado exitosamente'
-    });
-
-  } catch (error) {
-    console.error('Error al actualizar rol:', error);
-    res.status(500).json({
-      error: 'Error interno del servidor',
-      details: process.env.NODE_ENV === 'development' ? error.message : undefined
-    });
-  }
-};
-
-// Obtener permisos del usuario en un grupo
-export const getUserPermissions = async (req, res) => {
-  try {
-    const userId = req.user.userId;
-    const { groupId } = req.params;
-
-    const membership = await GroupMember.findOne({
-      where: { group_id: groupId, user_id: userId }
-    });
-
-    if (!membership) {
-      return res.status(404).json({ error: 'No eres miembro de este grupo' });
-    }
-
-    // Definir permisos basados en el rol
-    const permissions = {
-      canAddExpenses: ['admin', 'moderator'].includes(membership.role),
-      canEditExpenses: ['admin', 'moderator'].includes(membership.role),
-      canDeleteExpenses: membership.role === 'admin',
-      canManageMembers: membership.role === 'admin',
-      canChangeRoles: membership.role === 'admin',
-      canDeleteGroup: membership.role === 'admin'
-    };
-
-    res.json({
-      role: membership.role,
-      permissions
-    });
-
-  } catch (error) {
-    console.error('Error al obtener permisos:', error);
-    res.status(500).json({
-      error: 'Error interno del servidor',
-      details: process.env.NODE_ENV === 'development' ? error.message : undefined
-    });
-  }
-}; 
+import UserSettings from '../models/UserSettings.js';
+import { asyncRoute, fail, positiveId } from '../middlewares/http.js';
+import { isAdministrator } from '../services/permissions.js';
+import { groupAccounting } from '../services/groupAccounting.js';
+import { logActivity } from '../services/activityLogger.js';
+const include = [{ model: GroupMember, as: 'members', include: [{ model: User, as: 'user', attributes: ['id','nombre','apellido','email'], include: [{ model: UserSettings, as: 'settings', attributes: ['privacy_show_email'] }] }] }];
+const serialize = group => ({ id:group.id,nombre:group.nombre,descripcion:group.descripcion,creator_id:group.creator_id,fecha_creacion:group.fecha_creacion,members:group.members.map(m => ({ id:m.id,role:m.role,fecha_union:m.fecha_union,user:{ id:m.user.id,nombre:m.user.nombre,apellido:m.user.apellido,...(m.user.settings?.privacy_show_email ? { email:m.user.email } : {}) } })) });
+async function access(req, transaction) {
+  const id = positiveId(req.params.id);
+  const group = await ExpenseGroup.findByPk(id, { transaction, ...(transaction ? { lock:transaction.LOCK.UPDATE } : {}) });
+  if (!group) fail(404,'Grupo no encontrado');
+  const member = await GroupMember.findOne({ where:{ group_id:id,user_id:req.user.userId },transaction });
+  if (!member) fail(403,'No tienes acceso a este grupo');
+  return { group,member };
+}
+function validate(nombre,descripcion) {
+  if (typeof nombre !== 'string' || nombre.trim().length < 3 || nombre.trim().length > 50) fail(400,'El nombre debe tener entre 3 y 50 caracteres');
+  if (typeof descripcion !== 'string' || descripcion.length > 200) fail(400,'La descripción admite hasta 200 caracteres');
+}
+export const getGroups = asyncRoute(async(req,res) => {
+  const memberships = await GroupMember.findAll({ where:{user_id:req.user.userId} });
+  const groups = await ExpenseGroup.findAll({ where:{id:memberships.map(m=>m.group_id)},include,order:[['fecha_creacion','DESC']] });
+  res.json({groups:groups.map(serialize)});
+});
+export const createGroup = asyncRoute(async(req,res) => {
+  const {nombre,descripcion=''}=req.body; validate(nombre,descripcion);
+  const group=await sequelize.transaction(async transaction=>{
+    const group=await ExpenseGroup.create({nombre:nombre.trim(),descripcion:descripcion.trim(),creator_id:req.user.userId},{transaction});
+    await GroupMember.create({group_id:group.id,user_id:req.user.userId,role:'admin'},{transaction});
+    await logActivity({transaction,userId:req.user.userId,groupId:group.id,actionType:'CREATE_GROUP',entityType:'GROUP',entityId:group.id,details:{description:group.nombre}}); return group;
+  });
+
+  await group.reload({include}); res.status(201).json({group:serialize(group)});
+});
+export const getGroup=asyncRoute(async(req,res)=>{ const {group}=await access(req); await group.reload({include}); res.json({group:serialize(group)}); });
+export const updateGroup=asyncRoute(async(req,res)=>{
+  const group=await sequelize.transaction(async transaction=>{
+    const {group,member}=await access(req,transaction);
+    if (!isAdministrator(req.user.userId,group,member)) fail(403,'Solo un administrador puede editar el grupo');
+    const nombre=req.body.nombre??req.body.name??group.nombre, descripcion=req.body.descripcion??req.body.description??group.descripcion??'';
+    validate(nombre,descripcion); await group.update({nombre:nombre.trim(),descripcion:descripcion.trim()},{transaction}); await logActivity({transaction,userId:req.user.userId,groupId:group.id,actionType:'UPDATE_GROUP',entityType:'GROUP',entityId:group.id,details:{description:group.nombre}}); return group;
+  });
+
+  await group.reload({include}); res.json({group:serialize(group)});
+});
+export const deleteGroup=asyncRoute(async(req,res)=>{
+  await sequelize.transaction(async transaction=>{
+    const {group}=await access(req,transaction);
+    if (group.creator_id!==req.user.userId) fail(403,'Solo el creador puede eliminar el grupo');
+    for (const Model of [ActivityLog,GroupInvitation,DebtPayment,GroupExpense,GroupMember]) await Model.destroy({where:{group_id:group.id},transaction});
+    await group.destroy({transaction});
+  }); res.json({message:'Grupo eliminado'});
+});
+export const addMember=asyncRoute(async(req,res)=>{
+  const invitation=await sequelize.transaction(async transaction=>{
+    const {group,member}=await access(req,transaction);
+    if (!isAdministrator(req.user.userId,group,member)) fail(403,'Solo un administrador puede invitar miembros');
+    if (typeof req.body.email!=='string') fail(400,'Email requerido');
+    const user=await User.findOne({where:sequelize.where(sequelize.fn('lower',sequelize.col('email')),req.body.email.trim().toLowerCase()),transaction});
+    if (!user) fail(404,'Usuario no encontrado');
+    if (await GroupMember.findOne({where:{group_id:group.id,user_id:user.id},transaction})) fail(400,'El usuario ya es miembro');
+    if (await GroupInvitation.findOne({where:{group_id:group.id,invited_user_id:user.id,status:'pending'},transaction})) fail(409,'Ya existe una invitación pendiente');
+    return GroupInvitation.create({group_id:group.id,invited_user_id:user.id,invited_by_user_id:req.user.userId,status:'pending'},{transaction});
+  }); res.status(201).json({message:'Invitación enviada',invitation});
+});
+export const removeMember=asyncRoute(async(req,res)=>{
+  const groupId=positiveId(req.params.id), userId=positiveId(req.params.memberId);
+  await sequelize.transaction(async transaction=>{
+    const {group,member}=await access(req,transaction);
+    if (!isAdministrator(req.user.userId,group,member)) fail(403,'No tienes permisos para quitar miembros');
+    if (userId===group.creator_id || userId===req.user.userId) fail(400,'No puedes quitar al creador ni a ti mismo');
+    const target=await GroupMember.findOne({where:{group_id:groupId,user_id:userId},transaction});
+    if (!target) fail(404,'Miembro no encontrado');
+    const analysis=await groupAccounting(groupId,transaction);
+    if (analysis.memberBalances.some(b=>b.userId===userId && b.balance!==0)) fail(409,'El miembro debe saldar su cuenta antes de salir');
+    await target.destroy({transaction});
+    await logActivity({transaction,userId:req.user.userId,groupId,actionType:'LEAVE_GROUP',entityType:'MEMBER',entityId:userId});
+  });
+   res.json({message:'Miembro eliminado'});
+});
+export const updateMemberRole=asyncRoute(async(req,res)=>{
+  const groupId=positiveId(req.params.id),userId=positiveId(req.params.memberId),{role}=req.body;
+  if (!['admin','moderator','member'].includes(role)) fail(400,'Rol inválido');
+  await sequelize.transaction(async transaction=>{
+    const {group,member}=await access(req,transaction);
+    if (!isAdministrator(req.user.userId,group,member)) fail(403,'No tienes permisos para cambiar roles');
+    if (userId===group.creator_id && role!=='admin') fail(400,'El creador debe conservar el rol administrador');
+    const target=await GroupMember.findOne({where:{group_id:groupId,user_id:userId},transaction});
+    if (!target) fail(404,'Miembro no encontrado');
+    if(target.role==='admin' && role!=='admin' && await GroupMember.count({where:{group_id:groupId,role:'admin'},transaction})<=1) fail(400,'Debe quedar un administrador');
+    await target.update({role},{transaction});
+    await logActivity({transaction,userId:req.user.userId,groupId,actionType:'UPDATE_ROLE',entityType:'MEMBER',entityId:userId,details:{role}});
+  });
+  res.json({message:'Rol actualizado'});
+});

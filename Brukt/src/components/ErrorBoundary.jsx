@@ -1,5 +1,9 @@
 import React from 'react';
-import { Box, Typography, Button, Paper, Container } from '@mui/material';
+import Box from '@mui/material/Box';
+import Typography from '@mui/material/Typography';
+import Button from '@mui/material/Button';
+import Paper from '@mui/material/Paper';
+import Container from '@mui/material/Container';
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -7,7 +11,7 @@ class ErrorBoundary extends React.Component {
     this.state = { hasError: false, error: null, errorInfo: null };
   }
 
-  static getDerivedStateFromError(error) {
+  static getDerivedStateFromError() {
     return { hasError: true };
   }
 
@@ -43,12 +47,12 @@ class ErrorBoundary extends React.Component {
             >
               Intentar de nuevo
             </Button>
-            {process.env.NODE_ENV === 'development' && this.state.error && (
+            {import.meta.env.DEV && this.state.error && (
               <Box sx={{ mt: 3, textAlign: 'left' }}>
                 <Typography variant="h6" gutterBottom>
                   Detalles del error (solo en desarrollo):
                 </Typography>
-                <Paper sx={{ p: 2, backgroundColor: '#f5f5f5' }}>
+                <Paper sx={{ p: 2, backgroundColor: 'background.default' }}>
                   <Typography variant="body2" component="pre" sx={{ fontSize: '0.8rem' }}>
                     {this.state.error.toString()}
                   </Typography>

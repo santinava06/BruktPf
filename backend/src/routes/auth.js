@@ -6,7 +6,7 @@ import {
   updateProfile,
   changePassword,
   forgotPassword,
-  resetPassword
+  resetPassword, logout
 } from '../controllers/authController.js';
 import { auth } from '../middlewares/auth.js';
 
@@ -19,6 +19,7 @@ router.post('/forgot-password', forgotPassword);
 router.post('/reset-password', resetPassword);
 
 // Rutas protegidas
+router.post('/logout', auth, logout);
 router.get('/profile', auth, getProfile);
 router.put('/profile', auth, updateProfile);
 router.put('/change-password', auth, changePassword);

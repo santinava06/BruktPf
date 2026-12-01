@@ -2,6 +2,7 @@ import { DataTypes } from 'sequelize';
 import { sequelize } from '../config/database.js';
 
 const GroupExpense = sequelize.define('GroupExpense', {
+  splits: { type: DataTypes.JSONB, allowNull: false },
   id: {
     type: DataTypes.INTEGER,
     primaryKey: true,
@@ -47,4 +48,4 @@ const GroupExpense = sequelize.define('GroupExpense', {
   tableName: 'group_expenses'
 });
 
-export default GroupExpense; 
+export default GroupExpense;

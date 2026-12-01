@@ -1,28 +1,25 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import {
-    Box,
-    List,
-    ListItem,
-    ListItemAvatar,
-    ListItemText,
-    Avatar,
-    Typography,
-    Paper,
-    Divider,
-    Button,
-    CircularProgress,
-    Alert
-} from '@mui/material';
-import {
-    ReceiptLong as ExpenseIcon,
-    AttachMoney as PaymentIcon,
-    GroupAdd as JoinIcon,
-    PersonRemove as LeaveIcon,
-    Edit as EditIcon,
-    Delete as DeleteIcon,
-    AddCircle as AddIcon,
-    History as HistoryIcon
-} from '@mui/icons-material';
+import Box from '@mui/material/Box';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import ListItemAvatar from '@mui/material/ListItemAvatar';
+import ListItemText from '@mui/material/ListItemText';
+import Avatar from '@mui/material/Avatar';
+import Typography from '@mui/material/Typography';
+import Paper from '@mui/material/Paper';
+import Divider from '@mui/material/Divider';
+import Button from '@mui/material/Button';
+import Alert from '@mui/material/Alert';
+import ExpenseIcon from '@mui/icons-material/ReceiptLong';
+import PaymentIcon from '@mui/icons-material/AttachMoney';
+import JoinIcon from '@mui/icons-material/GroupAdd';
+import LeaveIcon from '@mui/icons-material/PersonRemove';
+import EditIcon from '@mui/icons-material/Edit';
+import DeleteIcon from '@mui/icons-material/Delete';
+import AddIcon from '@mui/icons-material/AddCircle';
+import HistoryIcon from '@mui/icons-material/History';
+import { ActivityListSkeleton } from './SkeletonLoader';
+import { usePreferences } from '../context/PreferencesContext';
 import { getGroupActivity } from '../services/activity';
 
 // Mapa de tipos de acción a iconos y colores
@@ -62,13 +59,8 @@ const getTimeAgo = (dateString) => {
     return `hace ${days} días`;
 };
 
-// Generar avatar con iniciales
-const getInitials = (name) => {
-    if (!name) return '?';
-    return name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
-};
-
 const ActivityList = ({ groupId }) => {
+    const { formatMoney } = usePreferences();
     const [activities, setActivities] = useState([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
@@ -115,7 +107,7 @@ const ActivityList = ({ groupId }) => {
                 <span>
                     {getActionConfig(action_type).text}
                     {details.description && <strong> "{details.description}"</strong>}
-                    {details.amount && <span> por <strong>${details.amount}</strong></span>}
+                    {details.amount && <span> por <strong>{formatMoney(details.amount)}</strong></span>}
                 </span>
             );
         }
@@ -124,7 +116,7 @@ const ActivityList = ({ groupId }) => {
             return (
                 <span>
                     {getActionConfig(action_type).text}
-                    {details.amount && <span> de <strong>${details.amount}</strong></span>}
+                    {details.amount && <span> de <strong>{formatMoney(details.amount)}</strong></span>}
                 </span>
             );
         }
@@ -134,8 +126,8 @@ const ActivityList = ({ groupId }) => {
 
     if (loading && activities.length === 0) {
         return (
-            <Box display="flex" justifyContent="center" p={4}>
-                <CircularProgress />
+            <Box p={2}>
+                <ActivityListSkeleton count={4} />
             </Box>
         );
     }
@@ -148,9 +140,10 @@ const ActivityList = ({ groupId }) => {
 
     if (activities.length === 0) {
         return (
-            <Box p={4} textAlign="center">
-                <Typography variant="body1" color="text.secondary">
-                    No hay actividad registrada en este grupo aún.
+            <Box sx={{ py: 4, textAlign: 'center' }}>
+                <HistoryIcon sx={{ fontSize: 40, color: 'text.secondary', mb: 1 }} />
+                <Typography variant="body2" color="text.secondary">
+                    Sin actividad aún
                 </Typography>
             </Box>
         );
@@ -184,7 +177,7 @@ const ActivityList = ({ groupId }) => {
                                             component="span"
                                             sx={{ mt: 0.5, display: 'block' }}
                                         >
-                                            {getTimeAgo(activity.createdAt)}
+                                            {getTimeAgo(activity.created_at || activity.createdAt)}
                                         </Typography>
                                     }
                                 />

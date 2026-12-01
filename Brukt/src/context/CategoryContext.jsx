@@ -1,16 +1,8 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { getCategories, createCategory, updateCategory, deleteCategory } from '../services/categories';
 import { useAuth } from '../hooks/useAuth';
 
-const CategoryContext = createContext();
-
-export const useCategories = () => {
-    const context = useContext(CategoryContext);
-    if (!context) {
-        throw new Error('useCategories must be used within a CategoryProvider');
-    }
-    return context;
-};
+import { CategoryContext } from '../hooks/useCategories';
 
 export const CategoryProvider = ({ children }) => {
     const { user } = useAuth();
@@ -19,7 +11,7 @@ export const CategoryProvider = ({ children }) => {
     const [error, setError] = useState(null);
 
     const fetchCategories = useCallback(async () => {
-        if (!user) return;
+        if (!user) { setCategories([]); return; }
 
         try {
             setLoading(true);

@@ -3,7 +3,7 @@ import { Op } from 'sequelize';
 
 export const getCategories = async (req, res) => {
     try {
-        const userId = req.user.id;
+        const userId = req.user.userId;
 
         // Obtener categorías globales (user_id IS NULL) y del usuario
         const categories = await Category.findAll({
@@ -27,7 +27,7 @@ export const getCategories = async (req, res) => {
 export const createCategory = async (req, res) => {
     try {
         const { name, icon, color } = req.body;
-        const userId = req.user.id;
+        const userId = req.user.userId;
 
         if (!name) {
             return res.status(400).json({ error: 'El nombre es requerido' });
@@ -51,7 +51,7 @@ export const updateCategory = async (req, res) => {
     try {
         const { id } = req.params;
         const { name, icon, color } = req.body;
-        const userId = req.user.id;
+        const userId = req.user.userId;
 
         const category = await Category.findOne({
             where: { id, user_id: userId }
@@ -82,7 +82,7 @@ export const updateCategory = async (req, res) => {
 export const deleteCategory = async (req, res) => {
     try {
         const { id } = req.params;
-        const userId = req.user.id;
+        const userId = req.user.userId;
 
         const category = await Category.findOne({
             where: { id, user_id: userId }

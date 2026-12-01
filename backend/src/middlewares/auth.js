@@ -1,35 +1,21 @@
 import jwt from 'jsonwebtoken';
-
-export const auth = (req, res, next) => {
+import User from '../models/user.js';
+import { createHash } from 'node:crypto';
+import RevokedToken from '../models/RevokedToken.js';
+export const tokenHash = token => createHash('sha256').update(token).digest('hex');
+export const auth = async (req, res, next) => {
   try {
-    const authHeader = req.header('Authorization');
-    console.log('🔍 Auth header:', authHeader);
-    
-    const token = authHeader?.replace('Bearer ', '');
-    console.log('🔍 Token extraído:', token ? token.substring(0, 20) + '...' : 'null');
-    console.log('🔍 Token completo:', token);
-    
-    if (!token) {
-      console.log('❌ No token provided');
-      return res.status(401).json({ 
-        error: 'Token de acceso requerido' 
-      });
-    }
-
-    // Temporalmente usar un secret hardcodeado para testing
-    const secret = process.env.JWT_SECRET || 'tu_super_secreto_jwt_aqui_cambialo_en_produccion';
-    console.log('🔍 Using secret:', secret.substring(0, 10) + '...');
-    
-    const decoded = jwt.verify(token, secret);
-    console.log('✅ Token decoded successfully:', decoded);
-    req.user = decoded;
+    const header = req.get('Authorization');
+    if (!header?.startsWith('Bearer ')) return res.status(401).json({ error: 'Token de acceso requerido' });
+    const token = header.slice(7);
+    const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'], issuer: 'brukt', audience: 'brukt-api' });
+    if (decoded.type !== 'access' || !decoded.jti || !Number.isSafeInteger(decoded.userId)) throw new Error('Invalid token');
+    const user = await User.findByPk(decoded.userId);
+    if (!user || decoded.version !== user.token_version || await RevokedToken.findByPk(tokenHash(token))) throw new Error('Revoked token');
+    req.user = { userId: user.id, email: user.email }; req.authToken = token; req.tokenPayload = decoded;
     next();
   } catch (error) {
-    console.error('❌ Error de autenticación:', error);
-    console.error('❌ Error details:', error.message);
-    res.status(401).json({ 
-      error: 'Token inválido',
-      details: error.message
-    });
+    if (error.name?.startsWith('Sequelize')) return next(error);
+    res.status(401).json({ error: 'Sesión inválida o expirada' });
   }
-}; 
+};

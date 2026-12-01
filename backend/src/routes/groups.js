@@ -11,6 +11,7 @@ import {
 } from '../controllers/groupController.js';
 import { auth } from '../middlewares/auth.js';
 
+import { getGroupBalances, getGlobalBalances } from '../controllers/accountingController.js';
 const router = express.Router();
 
 // Todas las rutas requieren autenticación
@@ -23,6 +24,8 @@ router.get('/', getGroups);
 router.post('/', createGroup);
 
 // Obtener un grupo específico
+router.get('/balances/global', getGlobalBalances);
+router.get('/:id/balances', getGroupBalances);
 router.get('/:id', getGroup);
 
 // Actualizar un grupo

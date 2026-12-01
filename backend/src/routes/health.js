@@ -21,10 +21,8 @@ router.get('/health', async (req, res) => {
       console.warn('Health check: Database connection issue:', dbError.message);
     }
     
-    // Si la base de datos no está conectada pero el servidor está funcionando,
-    // devolvemos 200 con un warning en lugar de 503
-    // Esto permite que Render no marque el servicio como no saludable
-    const statusCode = dbStatus === 'connected' ? 200 : 200;
+    // La salud depende de la disponibilidad de PostgreSQL.
+    const statusCode = dbStatus === 'connected' ? 200 : 503;
     
     res.status(statusCode).json({
       status: dbStatus === 'connected' ? 'OK' : 'WARNING',

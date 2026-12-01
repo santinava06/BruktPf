@@ -1,5 +1,5 @@
-import React, { createContext, useState, useEffect } from 'react';
-import { getToken, getUser, logout as logoutService, register as registerService, saveAuth } from '../services/auth.js';
+import React, { createContext, useState, useEffect, useCallback } from 'react';
+import { revokeSession, getToken, getUser, logout as logoutService, register as registerService, saveAuth } from '../services/auth.js';
 
 const AuthContext = createContext();
 
@@ -20,11 +20,13 @@ export function AuthProvider({ children }) {
     setToken(token);
   };
 
-  const logout = () => {
+  const logout = useCallback(() => {
     logoutService();
     setUser(null);
     setToken(null);
-  };
+  }, []);
+
+  const signOut = useCallback(async () => { await revokeSession(); logout(); }, [logout]);
 
   const register = async (nombre, apellido, email, password) => {
     const data = await registerService(nombre, apellido, email, password);
@@ -41,7 +43,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, login, logout, register, updateUser }}>
+    <AuthContext.Provider value={{ user, token, login, logout, register, updateUser, signOut }}>
       {children}
     </AuthContext.Provider>
   );

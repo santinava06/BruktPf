@@ -1,33 +1,25 @@
 import React, { useState, useEffect } from 'react';
-import {
-  Box,
-  Paper,
-  Typography,
-  Avatar,
-  TextField,
-  Button,
-  Grid,
-  Card,
-  CardContent,
-  Divider,
-  Alert,
-  Snackbar,
-  CircularProgress
-} from '@mui/material';
-import {
-  Person as PersonIcon,
-  Email as EmailIcon,
-  CalendarToday as CalendarIcon,
-  Edit as EditIcon,
-  Save as SaveIcon,
-  Cancel as CancelIcon,
-  AccountCircle as AccountCircleIcon
-} from '@mui/icons-material';
+import Box from '@mui/material/Box';
+import Paper from '@mui/material/Paper';
+import Typography from '@mui/material/Typography';
+import Avatar from '@mui/material/Avatar';
+import TextField from '@mui/material/TextField';
+import Button from '@mui/material/Button';
+import Grid from '@mui/material/Grid';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Alert from '@mui/material/Alert';
+import Snackbar from '@mui/material/Snackbar';
+import IconButton from '@mui/material/IconButton';
+import EditIcon from '@mui/icons-material/Edit';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { useAuth } from '../hooks/useAuth';
+import { useNavigate } from 'react-router-dom';
 import { updateProfile } from '../services/auth.js';
 
 function Profile() {
   const { user, updateUser } = useAuth();
+  const navigate = useNavigate();
   const [isEditing, setIsEditing] = useState(false);
   const [formData, setFormData] = useState({
     nombre: user?.nombre || '',
@@ -36,7 +28,6 @@ function Profile() {
     email: user?.email || ''
   });
 
-  // Actualizar formData cuando el usuario cambie
   useEffect(() => {
     setFormData({
       nombre: user?.nombre || '',
@@ -46,15 +37,7 @@ function Profile() {
     });
   }, [user]);
 
-  const [snackbar, setSnackbar] = useState({
-    open: false,
-    message: '',
-    severity: 'success'
-  });
-
-  const handleEdit = () => {
-    setIsEditing(true);
-  };
+  const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
 
   const handleCancel = () => {
     setIsEditing(false);
@@ -68,327 +51,120 @@ function Profile() {
 
   const handleSave = async () => {
     try {
-      // Validar que el username esté presente
       if (!formData.username.trim()) {
-        setSnackbar({
-          open: true,
-          message: 'El nombre de usuario es obligatorio para completar tu perfil',
-          severity: 'error'
-        });
+        setSnackbar({ open: true, message: 'El nombre de usuario es obligatorio', severity: 'error' });
         return;
       }
-
-      // Validar formato del username
       if (!/^[a-zA-Z0-9_]+$/.test(formData.username)) {
-        setSnackbar({
-          open: true,
-          message: 'solo puede contener letras, números y guiones bajos',
-          severity: 'error'
-        });
+        setSnackbar({ open: true, message: 'Solo puede contener letras, números y guiones bajos', severity: 'error' });
         return;
       }
-
       if (formData.username.length < 3 || formData.username.length > 20) {
-        setSnackbar({
-          open: true,
-          message: '',
-          severity: 'error'
-        });
+        setSnackbar({ open: true, message: 'Debe tener entre 3 y 20 caracteres', severity: 'error' });
         return;
       }
-
       await updateProfile(formData);
-
-      // Update the user context with new data
-      if (updateUser) {
-        updateUser({
-          ...user,
-          ...formData
-        });
-      }
-
+      if (updateUser) updateUser({ ...user, ...formData });
       setIsEditing(false);
-      setSnackbar({
-        open: true,
-        message: 'Perfil actualizado correctamente',
-        severity: 'success'
-      });
+      setSnackbar({ open: true, message: 'Perfil actualizado correctamente', severity: 'success' });
     } catch (error) {
-      setSnackbar({
-        open: true,
-        message: error.message || 'Error al actualizar el perfil',
-        severity: 'error'
-      });
+      setSnackbar({ open: true, message: error.message || 'Error al actualizar el perfil', severity: 'error' });
     }
   };
 
   const handleInputChange = (field) => (event) => {
-    setFormData(prev => ({
-      ...prev,
-      [field]: event.target.value
-    }));
+    setFormData(prev => ({ ...prev, [field]: event.target.value }));
   };
 
   const getUserInitials = () => {
     if (!user?.nombre && !user?.apellido) return 'U';
-    const firstName = user?.nombre || '';
-    const lastName = user?.apellido || '';
-    return (firstName.charAt(0) + lastName.charAt(0)).toUpperCase();
-  };
-
-  const handleCloseSnackbar = () => {
-    setSnackbar(prev => ({ ...prev, open: false }));
+    return ((user?.nombre || '').charAt(0) + (user?.apellido || '').charAt(0)).toUpperCase();
   };
 
   return (
     <Box sx={{ maxWidth: 800, mx: 'auto', p: 3 }}>
-      <Typography variant="h4" sx={{ mb: 3, color: '#133A1A', fontWeight: 600 }}>
-        Mi Perfil
-      </Typography>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3 }}>
+        <IconButton onClick={() => navigate('/groups')} aria-label="Volver">
+          <ArrowBackIcon />
+        </IconButton>
+        <Typography variant="h4" sx={{ fontWeight: 600 }}>Mi Perfil</Typography>
+      </Box>
 
       <Grid container spacing={3}>
-        {/* Profile Card */}
         <Grid item xs={12} md={4}>
-          <Card
-            sx={{
-              borderRadius: 3,
-              boxShadow: '0 4px 20px rgba(0, 0, 0, 0.1)',
-              border: '1px solid rgba(19, 58, 26, 0.1)',
-              '&:hover': {
-                boxShadow: '0 8px 32px rgba(19, 58, 26, 0.15)',
-                transform: 'translateY(-2px)'
-              },
-              transition: 'all 0.3s ease-in-out'
-            }}
-          >
+          <Card variant="outlined">
             <CardContent sx={{ textAlign: 'center', p: 4 }}>
-              <Avatar
-                sx={{
-                  width: 120,
-                  height: 120,
-                  mx: 'auto',
-                  mb: 2,
-                  bgcolor: '#133A1A',
-                  fontSize: '3rem',
-                  fontWeight: 600,
-                  border: '4px solid rgba(19, 58, 26, 0.1)'
-                }}
-              >
+              <Avatar sx={{ width: 96, height: 96, mx: 'auto', mb: 2, bgcolor: 'primary.main', fontSize: '2rem', fontWeight: 600 }}>
                 {getUserInitials()}
               </Avatar>
-
-              <Typography variant="h5" sx={{ mb: 1, color: '#133A1A', fontWeight: 600 }}>
+              <Typography variant="h6" sx={{ fontWeight: 600 }}>
                 {user?.nombre && user?.apellido ? `${user.nombre} ${user.apellido}` : user?.nombre || 'Usuario'}
               </Typography>
-
               {user?.username ? (
-                <Typography variant="body1" sx={{ color: '#133A1A', mb: 1, fontWeight: 500 }}>
-                  @{user.username}
-                </Typography>
+                <Typography variant="body2" color="text.secondary">@{user.username}</Typography>
               ) : (
-                <Typography variant="body2" sx={{ color: '#d32f2f', mb: 1, fontStyle: 'italic' }}>
-                  ⚠️ Nombre de usuario no configurado
+                <Typography variant="body2" color="error.main" sx={{ fontStyle: 'italic' }}>
+                  Nombre de usuario no configurado
                 </Typography>
               )}
-
-              <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
-                {user?.email || 'usuario@email.com'}
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+                {user?.email}
               </Typography>
-
-              <Button
-                variant="outlined"
-                startIcon={<EditIcon />}
-                onClick={handleEdit}
-                sx={{
-                  borderColor: '#133A1A',
-                  color: 'white !important',
-                  '&:hover': {
-                    bgcolor: 'rgba(19, 58, 26, 0.04)',
-                    borderColor: '#1a4d2a'
-                  }
-                }}
-              >
-                Editar Perfil
+              <Button variant="outlined" startIcon={<EditIcon />} onClick={() => setIsEditing(true)}
+                sx={{ mt: 2, textTransform: 'none' }}>
+                Editar
               </Button>
             </CardContent>
           </Card>
         </Grid>
 
-        {/* Profile Details */}
         <Grid item xs={12} md={8}>
-          <Paper
-            sx={{
-              p: 4,
-              borderRadius: 3,
-              boxShadow: '0 4px 20px rgba(0, 0, 0, 0.1)',
-              border: '1px solid rgba(19, 58, 26, 0.1)'
-            }}
-          >
-            <Typography variant="h6" sx={{ mb: 3, color: '#133A1A', fontWeight: 600 }}>
-              Información Personal
-            </Typography>
-
-            <Grid container spacing={3}>
+          <Paper variant="outlined" sx={{ p: 3 }}>
+            <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 2 }}>Información Personal</Typography>
+            <Grid container spacing={2}>
               <Grid item xs={12} sm={6}>
-                <TextField
-                  fullWidth
-                  label="Nombre"
-                  value={formData.nombre}
-                  onChange={handleInputChange('nombre')}
-                  disabled={!isEditing}
-                  InputProps={{
-                    startAdornment: <PersonIcon sx={{ mr: 1, color: '#133A1A' }} />
-                  }}
-                  sx={{
-                    '& .MuiOutlinedInput-root': {
-                      '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
-                        borderColor: '#133A1A'
-                      }
-                    }
-                  }}
-                />
+                <TextField fullWidth label="Nombre" value={formData.nombre}
+                  onChange={handleInputChange('nombre')} disabled={!isEditing} />
               </Grid>
-
               <Grid item xs={12} sm={6}>
-                <TextField
-                  fullWidth
-                  label="Apellido"
-                  value={formData.apellido}
-                  onChange={handleInputChange('apellido')}
-                  disabled={!isEditing}
-                  InputProps={{
-                    startAdornment: <PersonIcon sx={{ mr: 1, color: '#133A1A' }} />
-                  }}
-                  sx={{
-                    '& .MuiOutlinedInput-root': {
-                      '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
-                        borderColor: '#133A1A'
-                      }
-                    }
-                  }}
-                />
+                <TextField fullWidth label="Apellido" value={formData.apellido}
+                  onChange={handleInputChange('apellido')} disabled={!isEditing} />
               </Grid>
-
               <Grid item xs={12} sm={6}>
-                <TextField
-                  fullWidth
-                  label="Nombre de usuario"
-                  value={formData.username}
-                  onChange={handleInputChange('username')}
-                  disabled={!isEditing}
-                  required={!user?.username}
-                  helperText={!user?.username ? "*Obligatorio" : "Obligatorio"}
-                  InputProps={{
-                    startAdornment: <AccountCircleIcon sx={{ mr: 1, color: !user?.username ? '#d32f2f' : '#133A1A' }} />
-                  }}
-                  sx={{
-                    '& .MuiOutlinedInput-root': {
-                      '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
-                        borderColor: !user?.username ? '#d32f2f' : '#133A1A'
-                      }
-                    }
-                  }}
-                />
+                <TextField fullWidth label="Nombre de usuario" value={formData.username}
+                  onChange={handleInputChange('username')} disabled={!isEditing} required={!user?.username}
+                  helperText={!user?.username ? '*Obligatorio' : 'Obligatorio'} />
               </Grid>
-
               <Grid item xs={12} sm={6}>
-                <TextField
-                  fullWidth
-                  label="Email"
-                  value={formData.email}
-                  onChange={handleInputChange('email')}
-                  disabled={!isEditing}
-                  InputProps={{
-                    startAdornment: <EmailIcon sx={{ mr: 1, color: '#133A1A' }} />
-                  }}
-                  sx={{
-                    '& .MuiOutlinedInput-root': {
-                      '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
-                        borderColor: '#133A1A'
-                      }
-                    }
-                  }}
-                />
+                <TextField fullWidth label="Email" value={formData.email}
+                  onChange={handleInputChange('email')} disabled={!isEditing} />
               </Grid>
-
               <Grid item xs={12}>
-                <TextField
-                  fullWidth
-                  label="Fecha de Registro"
-                  value={user?.created_at ? new Date(user.created_at).toLocaleDateString() : 'N/A'}
-                  disabled
-                  InputProps={{
-                    startAdornment: <CalendarIcon sx={{ mr: 1, color: '#133A1A' }} />
-                  }}
-                  sx={{
-                    '& .MuiOutlinedInput-root': {
-                      '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
-                        borderColor: '#133A1A'
-                      }
-                    }
-                  }}
-                />
+                <TextField fullWidth label="Fecha de Registro" disabled
+                  value={user?.created_at ? new Date(user.created_at).toLocaleDateString() : 'N/A'} />
               </Grid>
             </Grid>
 
             {isEditing && (
-              <Box sx={{ mt: 3, display: 'flex', gap: 2 }}>
-                <Button
-                  variant="contained"
-                  startIcon={<SaveIcon />}
-                  onClick={handleSave}
-                  sx={{
-                    bgcolor: '#133A1A',
-                    color: 'white !important',
-                    '&:hover': {
-                      bgcolor: '#1a4d2a',
-                      color: 'white !important'
-                    },
-                    '& .MuiButton-label': {
-                      color: 'white !important'
-                    }
-                  }}
-                >
-                  Guardar Cambios
+              <Box sx={{ mt: 3, display: 'flex', gap: 1.5 }}>
+                <Button variant="contained" onClick={handleSave} sx={{ textTransform: 'none', fontWeight: 500 }}>
+                  Guardar
                 </Button>
-                <Button
-                  variant="outlined"
-                  startIcon={<CancelIcon />}
-                  onClick={handleCancel}
-                  sx={{
-                    borderColor: '#d32f2f',
-                    color: 'white !important',
-                    '&:hover': {
-                      bgcolor: 'rgba(211, 47, 47, 0.04)',
-                      borderColor: '#b71c1c'
-                    }
-                  }}
-                >
+                <Button variant="outlined" color="error" onClick={handleCancel} sx={{ textTransform: 'none' }}>
                   Cancelar
                 </Button>
               </Box>
             )}
           </Paper>
         </Grid>
-
       </Grid>
 
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={6000}
-        onClose={handleCloseSnackbar}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-      >
-        <Alert
-          onClose={handleCloseSnackbar}
-          severity={snackbar.severity}
-          sx={{ width: '100%' }}
-        >
-          {snackbar.message}
-        </Alert>
+      <Snackbar open={snackbar.open} autoHideDuration={6000}
+        onClose={() => setSnackbar(prev => ({ ...prev, open: false }))}>
+        <Alert severity={snackbar.severity} sx={{ width: '100%' }}>{snackbar.message}</Alert>
       </Snackbar>
     </Box>
   );
 }
 
-export default Profile; 
+export default Profile;

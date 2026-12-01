@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "brukt-api",
+  "main": "src/index.js",
+  "compatibility_date": "2026-10-05",
+  "workers_dev": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "brukt",
+      "database_id": "c499ad50-da6d-4d95-81b6-e9485d2323f8",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "ALLOWED_ORIGINS": "http://localhost:5173,http://localhost:4173,http://tauri.localhost,https://tauri.localhost,tauri://localhost,https://localhost",
+    "FRONTEND_URL": "http://localhost:5173"
+  }
+}

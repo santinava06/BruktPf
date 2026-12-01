@@ -1,18 +1,21 @@
 import React, { Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { ThemeProvider } from '@mui/material/styles';
-import CssBaseline from '@mui/material/CssBaseline';
+import Box from '@mui/material/Box';
+import PreferencesProvider from './context/PreferencesProvider';
+import { CategoryProvider } from './context/CategoryContext';
 import { AuthProvider } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { useAuth } from './hooks/useAuth';
 import AuthGuard from './components/AuthGuard';
 import ErrorBoundary from './components/ErrorBoundary';
 import Navbar from './components/Navbar';
-import theme from './theme';
-import { motion, AnimatePresence } from 'framer-motion';
+import PageSkeleton from './components/ui/PageSkeleton';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
+import { pageVariants, pageTransition } from './config/animations';
+import { isAndroidRuntime, isNativeRuntime } from './config/runtime';
 
-// Lazy load components for better performance
 const Groups = lazy(() => import('./pages/Groups'));
-const GroupExpenses = lazy(() => import('./pages/GroupExpenses'));
+const Friends = lazy(() => import('./pages/Friends'));
 const GroupDetails = lazy(() => import('./pages/GroupDetails'));
 const Profile = lazy(() => import('./pages/Profile'));
 const Settings = lazy(() => import('./pages/Settings'));
@@ -22,32 +25,7 @@ const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 const Login = lazy(() => import('./pages/Login'));
 const Register = lazy(() => import('./pages/Register'));
 const LandingPage = lazy(() => import('./pages/LandingPage'));
-
-// Loading component
-const LoadingSpinner = () => (
-  <div style={{
-    display: 'flex',
-    justifyContent: 'center',
-    alignItems: 'center',
-    height: '100vh',
-    backgroundColor: '#f5f5f5'
-  }}>
-    <div style={{
-      width: 50,
-      height: 50,
-      border: '3px solid #e3e3e3',
-      borderTop: '3px solid #133A1A',
-      borderRadius: '50%',
-      animation: 'spin 1s linear infinite'
-    }} />
-    <style>{`
-      @keyframes spin {
-        0% { transform: rotate(0deg); }
-        100% { transform: rotate(360deg); }
-      }
-    `}</style>
-  </div>
-);
+const PersonalExpenses = lazy(() => import('./pages/PersonalExpenses'));
 
 function PrivateRoute({ children }) {
   const { token } = useAuth();
@@ -56,55 +34,61 @@ function PrivateRoute({ children }) {
 
 function HomeRoute({ children }) {
   const { user } = useAuth();
-  return user ? <Navigate to="/groups" replace /> : children;
+  return user ? <Navigate to="/personal-expenses" replace /> : children;
 }
 
 function PageTransition({ children }) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -10 }}
-      transition={{ duration: 0.3, ease: "easeOut" }}
+    <Motion.div
+      variants={pageVariants}
+      initial="initial"
+      animate="animate"
+      exit="exit"
+      transition={pageTransition}
     >
       {children}
-    </motion.div>
+    </Motion.div>
   );
 }
 
 function AppContent() {
   const location = useLocation();
-  const isAuthPage = location.pathname === '/login' ||
-    location.pathname === '/register' ||
-    location.pathname === '/forgot-password' ||
-    location.pathname === '/reset-password';
+  const isAuthPage = ['/login', '/register', '/forgot-password', '/reset-password'].includes(location.pathname);
+  const isAndroid = isAndroidRuntime();
 
   return (
-    <>
+    <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
       <Navbar />
-      <div style={{
-        padding: isAuthPage ? 0 : 20,
-        minHeight: isAuthPage ? '100vh' : 'auto'
-      }}>
+      <Box
+        component="main"
+        sx={{
+          flex: 1,
+          p: isAuthPage ? 0 : { xs: 2, md: 3 },
+          pb: isAuthPage ? 0 : (isAndroid ? '88px' : undefined),
+          width: '100%',
+        }}
+      >
         <AppRoutes />
-      </div>
-    </>
+      </Box>
+    </Box>
   );
 }
 
 function AppRoutes() {
   const location = useLocation();
   return (
-    <Suspense fallback={<LoadingSpinner />}>
+    <Suspense fallback={<PageSkeleton />}>
       <AnimatePresence mode="wait">
         <Routes location={location} key={location.pathname}>
           <Route path="/login" element={<PageTransition><Login /></PageTransition>} />
           <Route path="/register" element={<PageTransition><Register /></PageTransition>} />
           <Route path="/forgot-password" element={<PageTransition><ForgotPassword /></PageTransition>} />
           <Route path="/reset-password" element={<PageTransition><ResetPassword /></PageTransition>} />
-          <Route path="/" element={<HomeRoute><PageTransition><LandingPage /></PageTransition></HomeRoute>} />
+          <Route path="/" element={<HomeRoute>{isNativeRuntime() ? <Navigate to="/login" replace /> : <PageTransition><LandingPage /></PageTransition>}</HomeRoute>} />
           <Route path="/groups" element={<PrivateRoute><PageTransition><Groups /></PageTransition></PrivateRoute>} />
-          <Route path="/groups/:groupId/expenses" element={<PrivateRoute><PageTransition><GroupExpenses /></PageTransition></PrivateRoute>} />
+          <Route path="/personal-expenses" element={<PrivateRoute><PageTransition><PersonalExpenses /></PageTransition></PrivateRoute>} />
+          <Route path="/friends" element={<PrivateRoute><PageTransition><Friends /></PageTransition></PrivateRoute>} />
+          <Route path="/groups/:groupId/expenses" element={<PrivateRoute><PageTransition><GroupDetails /></PageTransition></PrivateRoute>} />
           <Route path="/groups/:groupId" element={<PrivateRoute><PageTransition><GroupDetails /></PageTransition></PrivateRoute>} />
           <Route path="/profile" element={<PrivateRoute><PageTransition><Profile /></PageTransition></PrivateRoute>} />
           <Route path="/settings" element={<PrivateRoute><PageTransition><Settings /></PageTransition></PrivateRoute>} />
@@ -117,16 +101,17 @@ function AppRoutes() {
 
 function App() {
   return (
-    <ThemeProvider theme={theme}>
-      <CssBaseline />
-      <ErrorBoundary>
+    <ErrorBoundary>
+      <ThemeProvider>
         <AuthProvider>
+          <PreferencesProvider><CategoryProvider>
           <Router>
             <AppContent />
           </Router>
+          </CategoryProvider></PreferencesProvider>
         </AuthProvider>
-      </ErrorBoundary>
-    </ThemeProvider>
+      </ThemeProvider>
+    </ErrorBoundary>
   );
 }
 

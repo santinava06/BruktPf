@@ -1,3 +1,6 @@
+import ActivityLog from '../models/activityLog.js';
+import Category from '../models/category.js';
+import RevokedToken from '../models/RevokedToken.js';
 import User from '../models/user.js';
 import ExpenseGroup from '../models/ExpenseGroup.js';
 import GroupMember from '../models/GroupMember.js';
@@ -6,8 +9,16 @@ import GroupInvitation from '../models/GroupInvitation.js';
 import DebtPayment from '../models/DebtPayment.js';
 import UserSettings from '../models/UserSettings.js';
 import Friendship from '../models/Friendship.js';
+import PersonalExpense from '../models/PersonalExpense.js';
 
+let initialized = false;
 export const setupAssociations = () => {
+  if (initialized) return;
+  initialized = true;
+  ActivityLog.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
+  void Category; void RevokedToken;
+  User.hasMany(PersonalExpense, { foreignKey: 'user_id', as: 'personalExpenses' });
+  PersonalExpense.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
   // Usuario puede tener una configuración
   User.hasOne(UserSettings, {
     foreignKey: 'user_id',
@@ -157,4 +168,4 @@ export const setupAssociations = () => {
   });
 
   console.log('✅ Asociaciones configuradas correctamente');
-}; 
+};

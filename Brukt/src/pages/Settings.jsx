@@ -1,375 +1,136 @@
-import React, { useState, useEffect } from 'react';
-import {
-  Box,
-  Paper,
-  Typography,
-  Grid,
-  Card,
-  CardContent,
-  Switch,
-  FormControlLabel,
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
-  Alert,
-  Snackbar,
-  CircularProgress
-} from '@mui/material';
-import {
-  Settings as SettingsIcon,
-  Notifications as NotificationsIcon,
-  Palette as PaletteIcon,
-  Language as LanguageIcon,
-  Euro as EuroIcon,
-  CalendarToday as CalendarIcon,
-  Email as EmailIcon,
-  Alarm as AlarmIcon,
-  PrivacyTip as PrivacyIcon,
-  BrightnessAuto as AutoIcon
-} from '@mui/icons-material';
-import { getUserSettings, updateUserSettings } from '../services/userSettings.js';
+import React, { useState } from 'react';
+import Box from '@mui/material/Box';
+import Paper from '@mui/material/Paper';
+import Typography from '@mui/material/Typography';
+import Grid from '@mui/material/Grid';
+import Switch from '@mui/material/Switch';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import FormControl from '@mui/material/FormControl';
+import Select from '@mui/material/Select';
+import MenuItem from '@mui/material/MenuItem';
+import Alert from '@mui/material/Alert';
+import Snackbar from '@mui/material/Snackbar';
+import CircularProgress from '@mui/material/CircularProgress';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
+import IconButton from '@mui/material/IconButton';
+import Button from '@mui/material/Button';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import { useThemeMode } from '../hooks/useThemeMode';
+import ThemeToggleIcon from '../components/ui/ThemeToggleIcon';
+import { usePreferences } from '../context/PreferencesContext';
+import CategoryManager from '../components/CategoryManager';
+import { useNavigate } from 'react-router-dom';
+
+function SettingsSection({ title, children }) {
+  return (
+    <Paper variant="outlined" sx={{ p: 2.5, mb: 2 }}>
+      <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 1.5 }}>{title}</Typography>
+      {children}
+    </Paper>
+  );
+}
 
 function Settings() {
-  const [settings, setSettings] = useState({
-    theme: 'light',
-    notifications_enabled: true,
-    language: 'es',
-    currency: 'EUR',
-    date_format: 'DD/MM/YYYY',
-    email_notifications: false,
-    auto_reminders: true,
-    privacy_show_email: false,
-    auto_theme: false
-  });
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [snackbar, setSnackbar] = useState({
-    open: false,
-    message: '',
-    severity: 'success'
-  });
+  const { mode, setMode } = useThemeMode();
+  const navigate = useNavigate();
 
-  // Cargar configuración al montar
-  useEffect(() => {
-    loadUserSettings();
-  }, []);
-
-  const loadUserSettings = async () => {
-    try {
-      setLoading(true);
-      const response = await getUserSettings();
-      setSettings(response.settings);
-    } catch (error) {
-      console.error('Error loading settings:', error);
-      setSnackbar({
-        open: true,
-        message: 'Error al cargar configuración',
-        severity: 'error'
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleSettingsChange = async (newSettings) => {
+  const {settings,loading,error,update}=usePreferences();
+  const [categoriesOpen,setCategoriesOpen]=useState(false);
+  const [saving,setSaving]=useState(false);
+  const [snackbar,setSnackbar]=useState({open:false,message:'',severity:'success'});
+  const handleSettingChange=async(key,value)=>{
     setSaving(true);
-    try {
-      const response = await updateUserSettings(newSettings);
-      setSettings(response.settings);
-      setSnackbar({
-        open: true,
-        message: 'Configuración actualizada correctamente',
-        severity: 'success'
-      });
-    } catch {
-      setSnackbar({
-        open: true,
-        message: 'Error al actualizar configuración',
-        severity: 'error'
-      });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleCloseSnackbar = () => {
-    setSnackbar({ ...snackbar, open: false });
+    try{await update(key,value);setSnackbar({open:true,message:'Configuración actualizada',severity:'success'});}
+    catch(e){setSnackbar({open:true,message:e.message,severity:'error'});}
+    finally{setSaving(false);}
   };
 
   if (loading) {
     return (
-      <Box
-        sx={{
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          minHeight: '400px'
-        }}
-      >
-        <CircularProgress size={60} />
+      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '400px' }}>
+        <CircularProgress size={40} />
       </Box>
     );
   }
 
   return (
-    <Box sx={{ maxWidth: 1200, mx: 'auto', p: 3 }}>
-      <Box sx={{ mb: 4 }}>
-        <Typography variant="h4" component="h1" gutterBottom>
-          Configuración
-        </Typography>
-        <Typography variant="body1" color="text.secondary">
-          Personaliza tu experiencia
-        </Typography>
+    <Box sx={{ maxWidth: 800, mx: 'auto' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3 }}>
+        <IconButton onClick={() => navigate('/groups')} aria-label="Volver">
+          <ArrowBackIcon />
+        </IconButton>
+        <Typography variant="h4" sx={{ fontWeight: 600 }}>Configuración</Typography>
       </Box>
 
-      <Grid container spacing={3}>
-        {/* Tema */}
-        <Grid item xs={12} md={6} lg={4}>
-          <Card>
-            <CardContent>
-              <Box sx={{ display: 'flex', alignItems: 'center', mb: 3 }}>
-                <PaletteIcon sx={{ mr: 2, color: '#133A1A', fontSize: 28 }} />
-                <Typography variant="h6">Tema</Typography>
-              </Box>
-              <FormControl fullWidth disabled={saving}>
-                <InputLabel>Tema de la aplicación</InputLabel>
-                <Select
-                  value={settings.theme}
-                  label="Tema de la aplicación"
-                  onChange={(e) => handleSettingsChange({ ...settings, theme: e.target.value })}
-                >
-                  <MenuItem value="light">Claro</MenuItem>
-                  <MenuItem value="dark">Oscuro</MenuItem>
-                </Select>
-              </FormControl>
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                Cambia entre tema claro y oscuro
-              </Typography>
-            </CardContent>
-          </Card>
-        </Grid>
+      {error && <Alert severity="error">{error}</Alert>}
+      <SettingsSection title="Tema">
+        <ToggleButtonGroup value={mode} exclusive fullWidth
+          onChange={(_, newMode) => { if (newMode !== null) setMode(newMode); }}>
+          <ToggleButton value="light">
+            <ThemeToggleIcon size={18} forcedMode="light" sx={{ mr: 1 }} />Claro
+          </ToggleButton>
+          <ToggleButton value="dark">
+            <ThemeToggleIcon size={18} forcedMode="dark" sx={{ mr: 1 }} />Oscuro
+          </ToggleButton>
+          <ToggleButton value="system">
+            <ThemeToggleIcon size={18} forcedMode="system" sx={{ mr: 1 }} />Sistema
+          </ToggleButton>
+        </ToggleButtonGroup>
+      </SettingsSection>
 
-        {/* Notificaciones */}
-        <Grid item xs={12} md={6} lg={4}>
-          <Card>
-            <CardContent>
-              <Box sx={{ display: 'flex', alignItems: 'center', mb: 3 }}>
-                <NotificationsIcon sx={{ mr: 2, color: '#133A1A', fontSize: 28 }} />
-                <Typography variant="h6">Notificaciones</Typography>
-              </Box>
-              <FormControlLabel
-                control={
-                  <Switch
-                    checked={settings.notifications_enabled}
-                    onChange={(e) => handleSettingsChange({ ...settings, notifications_enabled: e.target.checked })}
-                    disabled={saving}
-                  />
-                }
-                label="Habilitar notificaciones"
-              />
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                Recibe notificaciones sobre actividades en tus grupos
-              </Typography>
-            </CardContent>
-          </Card>
-        </Grid>
+      <SettingsSection title="Notificaciones">
+        <FormControlLabel
+          control={<Switch checked={settings.notifications_enabled}
+            onChange={(e) => handleSettingChange('notifications_enabled', e.target.checked)} disabled={saving} />}
+          label="Avisos de invitaciones y solicitudes dentro de la app"
+        />
+      </SettingsSection>
 
-        {/* Idioma */}
-        <Grid item xs={12} md={6} lg={4}>
-          <Card>
-            <CardContent>
-              <Box sx={{ display: 'flex', alignItems: 'center', mb: 3 }}>
-                <LanguageIcon sx={{ mr: 2, color: '#133A1A', fontSize: 28 }} />
-                <Typography variant="h6">Idioma</Typography>
-              </Box>
-              <FormControl fullWidth disabled={saving}>
-                <InputLabel>Idioma de la aplicación</InputLabel>
-                <Select
-                  value={settings.language}
-                  label="Idioma de la aplicación"
-                  onChange={(e) => handleSettingsChange({ ...settings, language: e.target.value })}
-                >
-                  <MenuItem value="es">Español</MenuItem>
-                  <MenuItem value="en">English</MenuItem>
-                </Select>
-              </FormControl>
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                Selecciona el idioma de la interfaz
-              </Typography>
-            </CardContent>
-          </Card>
+      <SettingsSection title="Cuenta">
+        <Grid container spacing={2}>
+          <Grid item xs={12} sm={4}>
+            <FormControl fullWidth size="small" disabled={saving}>
+              <Typography variant="caption" color="text.secondary" sx={{ mb: 0.5 }}>Moneda</Typography>
+              <Select value={settings.currency}
+                onChange={(e) => handleSettingChange('currency', e.target.value)}>
+                <MenuItem value="ARS">Peso argentino (ARS)</MenuItem>
+                <MenuItem value="EUR">Euro (€)</MenuItem>
+                <MenuItem value="USD">Dólar (USD)</MenuItem>
+                <MenuItem value="GBP">Libra (£)</MenuItem>
+                <MenuItem value="MXN">Peso mexicano (MXN)</MenuItem>
+              </Select>
+            </FormControl>
+          </Grid>
+          <Grid item xs={12} sm={4}>
+            <FormControl fullWidth size="small" disabled={saving}>
+              <Typography variant="caption" color="text.secondary" sx={{ mb: 0.5 }}>Formato de fecha</Typography>
+              <Select value={settings.date_format}
+                onChange={(e) => handleSettingChange('date_format', e.target.value)}>
+                <MenuItem value="DD/MM/YYYY">DD/MM/YYYY</MenuItem>
+                <MenuItem value="MM/DD/YYYY">MM/DD/YYYY</MenuItem>
+                <MenuItem value="YYYY-MM-DD">YYYY-MM-DD</MenuItem>
+              </Select>
+            </FormControl>
+          </Grid>
         </Grid>
+      </SettingsSection>
 
-        {/* Moneda */}
-        <Grid item xs={12} md={6} lg={4}>
-          <Card>
-            <CardContent>
-              <Box sx={{ display: 'flex', alignItems: 'center', mb: 3 }}>
-                <EuroIcon sx={{ mr: 2, color: '#133A1A', fontSize: 28 }} />
-                <Typography variant="h6">Moneda</Typography>
-              </Box>
-              <FormControl fullWidth disabled={saving}>
-                <InputLabel>Moneda por defecto</InputLabel>
-                <Select
-                  value={settings.currency}
-                  label="Moneda por defecto"
-                  onChange={(e) => handleSettingsChange({ ...settings, currency: e.target.value })}
-                >
-                  <MenuItem value="EUR">Euro (€)</MenuItem>
-                  <MenuItem value="USD">Dólar estadounidense ($)</MenuItem>
-                  <MenuItem value="GBP">Libra esterlina (£)</MenuItem>
-                  <MenuItem value="MXN">Peso mexicano ($)</MenuItem>
-                </Select>
-              </FormControl>
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                Moneda para mostrar montos en la aplicación
-              </Typography>
-            </CardContent>
-          </Card>
-        </Grid>
+      <SettingsSection title="Privacidad">
+        <FormControlLabel
+          control={<Switch checked={settings.privacy_show_email}
+            onChange={(e) => handleSettingChange('privacy_show_email', e.target.checked)} disabled={saving} />}
+          label="Mostrar email a otros miembros"
+        />
+      </SettingsSection>
 
-        {/* Formato de fecha */}
-        <Grid item xs={12} md={6} lg={4}>
-          <Card>
-            <CardContent>
-              <Box sx={{ display: 'flex', alignItems: 'center', mb: 3 }}>
-                <CalendarIcon sx={{ mr: 2, color: '#133A1A', fontSize: 28 }} />
-                <Typography variant="h6">Formato de Fecha</Typography>
-              </Box>
-              <FormControl fullWidth disabled={saving}>
-                <InputLabel>Formato de fecha</InputLabel>
-                <Select
-                  value={settings.date_format}
-                  label="Formato de fecha"
-                  onChange={(e) => handleSettingsChange({ ...settings, date_format: e.target.value })}
-                >
-                  <MenuItem value="DD/MM/YYYY">DD/MM/YYYY</MenuItem>
-                  <MenuItem value="MM/DD/YYYY">MM/DD/YYYY</MenuItem>
-                  <MenuItem value="YYYY-MM-DD">YYYY-MM-DD</MenuItem>
-                </Select>
-              </FormControl>
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                Cómo se muestran las fechas en la aplicación
-              </Typography>
-            </CardContent>
-          </Card>
-        </Grid>
-
-        {/* Tema automático */}
-        <Grid item xs={12} md={6} lg={4}>
-          <Card>
-            <CardContent>
-              <Box sx={{ display: 'flex', alignItems: 'center', mb: 3 }}>
-                <AutoIcon sx={{ mr: 2, color: '#133A1A', fontSize: 28 }} />
-                <Typography variant="h6">Tema Automático</Typography>
-              </Box>
-              <FormControlLabel
-                control={
-                  <Switch
-                    checked={settings.auto_theme}
-                    onChange={(e) => handleSettingsChange({ ...settings, auto_theme: e.target.checked })}
-                    disabled={saving}
-                  />
-                }
-                label="Seguir configuración del sistema"
-              />
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                Cambiar automáticamente entre claro y oscuro según tu sistema
-              </Typography>
-            </CardContent>
-          </Card>
-        </Grid>
-
-        {/* Notificaciones por email */}
-        <Grid item xs={12} md={6} lg={4}>
-          <Card>
-            <CardContent>
-              <Box sx={{ display: 'flex', alignItems: 'center', mb: 3 }}>
-                <EmailIcon sx={{ mr: 2, color: '#133A1A', fontSize: 28 }} />
-                <Typography variant="h6">Notificaciones por Email</Typography>
-              </Box>
-              <FormControlLabel
-                control={
-                  <Switch
-                    checked={settings.email_notifications}
-                    onChange={(e) => handleSettingsChange({ ...settings, email_notifications: e.target.checked })}
-                    disabled={saving}
-                  />
-                }
-                label="Recibir emails de notificación"
-              />
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                Recibir notificaciones importantes por email
-              </Typography>
-            </CardContent>
-          </Card>
-        </Grid>
-
-        {/* Recordatorios automáticos */}
-        <Grid item xs={12} md={6} lg={4}>
-          <Card>
-            <CardContent>
-              <Box sx={{ display: 'flex', alignItems: 'center', mb: 3 }}>
-                <AlarmIcon sx={{ mr: 2, color: '#133A1A', fontSize: 28 }} />
-                <Typography variant="h6">Recordatorios Automáticos</Typography>
-              </Box>
-              <FormControlLabel
-                control={
-                  <Switch
-                    checked={settings.auto_reminders}
-                    onChange={(e) => handleSettingsChange({ ...settings, auto_reminders: e.target.checked })}
-                    disabled={saving}
-                  />
-                }
-                label="Recordatorios de pagos pendientes"
-              />
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                Recibir recordatorios automáticos para pagos pendientes
-              </Typography>
-            </CardContent>
-          </Card>
-        </Grid>
-
-        {/* Privacidad */}
-        <Grid item xs={12} md={6} lg={4}>
-          <Card>
-            <CardContent>
-              <Box sx={{ display: 'flex', alignItems: 'center', mb: 3 }}>
-                <PrivacyIcon sx={{ mr: 2, color: '#133A1A', fontSize: 28 }} />
-                <Typography variant="h6">Privacidad</Typography>
-              </Box>
-              <FormControlLabel
-                control={
-                  <Switch
-                    checked={settings.privacy_show_email}
-                    onChange={(e) => handleSettingsChange({ ...settings, privacy_show_email: e.target.checked })}
-                    disabled={saving}
-                  />
-                }
-                label="Mostrar email en grupos"
-              />
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                Permitir que otros miembros vean tu email en los grupos
-              </Typography>
-            </CardContent>
-          </Card>
-        </Grid>
-      </Grid>
-
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={6000}
-        onClose={handleCloseSnackbar}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-      >
-        <Alert
-          onClose={handleCloseSnackbar}
-          severity={snackbar.severity}
-          sx={{ width: '100%' }}
-        >
-          {snackbar.message}
-        </Alert>
+      <SettingsSection title="Categorías">
+        <Button onClick={()=>setCategoriesOpen(true)}>Administrar categorías</Button>
+      </SettingsSection>
+      <CategoryManager open={categoriesOpen} onClose={()=>setCategoriesOpen(false)} />
+      <Snackbar open={snackbar.open} autoHideDuration={3000}
+        onClose={() => setSnackbar({ ...snackbar, open: false })}>
+        <Alert severity={snackbar.severity} sx={{ width: '100%' }}>{snackbar.message}</Alert>
       </Snackbar>
     </Box>
   );

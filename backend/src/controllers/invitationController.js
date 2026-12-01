@@ -1,118 +1,12 @@
-import { Op } from 'sequelize';
+import { sequelize } from '../config/database.js';
+import { asyncRoute, fail, positiveId } from '../middlewares/http.js';
+import { logActivity } from '../services/activityLogger.js';
 import GroupInvitation from '../models/GroupInvitation.js';
 import ExpenseGroup from '../models/ExpenseGroup.js';
 import GroupMember from '../models/GroupMember.js';
 import User from '../models/user.js';
 
-// Enviar invitación a un grupo
-export const sendInvitation = async (req, res) => {
-  try {
-    const userId = req.user.userId;
-    const groupId = req.params.id;
-    const { email } = req.body;
-
-    if (!email) {
-      return res.status(400).json({
-        error: 'Email es requerido'
-      });
-    }
-
-    // Verificar que el grupo existe
-    const group = await ExpenseGroup.findOne({
-      where: { id: groupId }
-    });
-
-    if (!group) {
-      return res.status(404).json({
-        error: 'Grupo no encontrado'
-      });
-    }
-
-    // Verificar que el usuario sea miembro del grupo
-    const userMember = await GroupMember.findOne({
-      where: {
-        group_id: groupId,
-        user_id: userId
-      }
-    });
-
-    if (!userMember && group.creator_id != userId) {
-      return res.status(403).json({
-        error: 'Solo los miembros del grupo pueden enviar invitaciones'
-      });
-    }
-
-    // Buscar el usuario por email
-    const invitedUser = await User.findOne({ where: { email } });
-    if (!invitedUser) {
-      return res.status(404).json({
-        error: 'Usuario no encontrado'
-      });
-    }
-
-    // Verificar que no sea el mismo usuario
-    if (invitedUser.id === userId) {
-      return res.status(400).json({
-        error: 'No puedes invitarte a ti mismo'
-      });
-    }
-
-    // Verificar que no esté ya en el grupo
-    const existingMember = await GroupMember.findOne({
-      where: {
-        group_id: groupId,
-        user_id: invitedUser.id
-      }
-    });
-
-    if (existingMember) {
-      return res.status(400).json({
-        error: 'El usuario ya es miembro del grupo'
-      });
-    }
-
-    // Verificar que no haya una invitación pendiente
-    const existingInvitation = await GroupInvitation.findOne({
-      where: {
-        group_id: groupId,
-        invited_user_id: invitedUser.id,
-        status: 'pending'
-      }
-    });
-
-    if (existingInvitation) {
-      return res.status(400).json({
-        error: 'Ya existe una invitación pendiente para este usuario'
-      });
-    }
-
-    // Crear la invitación
-    const invitation = await GroupInvitation.create({
-      group_id: groupId,
-      invited_user_id: invitedUser.id,
-      invited_by_user_id: userId,
-      status: 'pending'
-    });
-
-    res.json({
-      message: 'Invitación enviada exitosamente',
-      invitation: {
-        id: invitation.id,
-        group_id: invitation.group_id,
-        invited_user_id: invitation.invited_user_id,
-        status: invitation.status,
-        fecha_invitacion: invitation.fecha_invitacion
-      }
-    });
-
-  } catch (error) {
-    console.error('Error al enviar invitación:', error);
-    res.status(500).json({
-      error: 'Error interno del servidor',
-      details: process.env.NODE_ENV === 'development' ? error.message : undefined
-    });
-  }
-};
+export { addMember as sendInvitation } from './groupController.js';
 
 // Obtener invitaciones pendientes del usuario
 export const getPendingInvitations = async (req, res) => {
@@ -133,7 +27,7 @@ export const getPendingInvitations = async (req, res) => {
         {
           model: User,
           as: 'invitedByUser',
-          attributes: ['id', 'email', 'nombre']
+          attributes: ['id', 'nombre']
         }
       ],
       order: [['fecha_invitacion', 'DESC']]
@@ -158,71 +52,19 @@ export const getPendingInvitations = async (req, res) => {
 };
 
 // Aceptar invitación
-export const acceptInvitation = async (req, res) => {
-  try {
-    const userId = req.user.userId;
-    const invitationId = req.params.id;
-
-    // Buscar la invitación
-    const invitation = await GroupInvitation.findOne({
-      where: {
-        id: invitationId,
-        invited_user_id: userId,
-        status: 'pending'
-      },
-      include: [
-        {
-          model: ExpenseGroup,
-          as: 'group'
-        }
-      ]
-    });
-
-    if (!invitation) {
-      return res.status(404).json({
-        error: 'Invitación no encontrada o ya procesada'
-      });
-    }
-
-    // Verificar que no esté ya en el grupo
-    const existingMember = await GroupMember.findOne({
-      where: {
-        group_id: invitation.group_id,
-        user_id: userId
-      }
-    });
-
-    if (existingMember) {
-      return res.status(400).json({
-        error: 'Ya eres miembro de este grupo'
-      });
-    }
-
-    // Actualizar la invitación como aceptada
-    await invitation.update({
-      status: 'accepted',
-      fecha_respuesta: new Date()
-    });
-
-    // Agregar al usuario como miembro del grupo
-    await GroupMember.create({
-      group_id: invitation.group_id,
-      user_id: userId
-    });
-
-    res.json({
-      message: 'Invitación aceptada exitosamente',
-      group: invitation.group
-    });
-
-  } catch (error) {
-    console.error('Error al aceptar invitación:', error);
-    res.status(500).json({
-      error: 'Error interno del servidor',
-      details: process.env.NODE_ENV === 'development' ? error.message : undefined
-    });
-  }
-};
+export const acceptInvitation = asyncRoute(async (req,res) => {
+  const id=positiveId(req.params.id);
+  const invitation=await sequelize.transaction(async transaction=>{
+    const initial=await GroupInvitation.findOne({where:{id,invited_user_id:req.user.userId,status:'pending'},transaction});
+    if(!initial) fail(404,'Invitación no encontrada o ya procesada');
+    await ExpenseGroup.findByPk(initial.group_id,{transaction,lock:transaction.LOCK.UPDATE});
+    const invitation=await GroupInvitation.findOne({where:{id,invited_user_id:req.user.userId,status:'pending'},transaction,lock:transaction.LOCK.UPDATE});
+    if(!invitation) fail(409,'Invitación ya procesada');
+    await GroupMember.findOrCreate({where:{group_id:invitation.group_id,user_id:req.user.userId},defaults:{role:'member'},transaction});
+    await invitation.update({status:'accepted',fecha_respuesta:new Date()},{transaction});await logActivity({transaction,userId:req.user.userId,groupId:invitation.group_id,actionType:'JOIN_GROUP',entityType:'MEMBER',entityId:req.user.userId}); return invitation;
+  });
+  res.json({message:'Invitación aceptada'});
+});
 
 // Rechazar invitación
 export const rejectInvitation = async (req, res) => {
